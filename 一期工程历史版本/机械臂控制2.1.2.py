@@ -1,0 +1,85 @@
+from machine import Pin, PWM
+import time
+
+
+class ServoContorl:
+    def __init__(self, M1P, M2P, M3P, GP, SP):
+        self.State = False
+        self.M1 = PWM(Pin(M1P), freq=50, duty=0)
+        self.M2 = PWM(Pin(M2P), freq=50, duty=0)
+        self.M3 = PWM(Pin(M3P), freq=50, duty=0)
+        self.G = PWM(Pin(GP), freq=50, duty=0)
+        self.S = PWM(Pin(SP), freq=50, duty=0)
+        self.ServoList = [self.M1, self.M2, self.M3, self.G, self.S]
+        self.M1List = [-13]
+        self.M2List = [85]
+        self.M3List = [-33]
+        self.GList = [15]
+        self.SList = [59]
+        self.DataList = [self.M1List, self.M2List, self.M3List, self.GList, self.SList]
+    def EqualSplit(self, start, end, pieces):
+        one = (end - start) / pieces
+        temp = []
+        for i in range(pieces + 1):
+            temp.append(start + one * i)
+        return temp
+    def _Servo(self, servo, angle, speed=3):
+        servo -= 1
+        SpeedList = [0, 1 / 50, 1 / 100, 1 / 150, 1 / 200, 1 / 250, 1 / 300, 1 / 350]
+        Last = self.DataList[servo][-1]
+        if len(self.DataList[servo]) == 100:
+            self.DataList[servo] = self.DataList[servo][-1]
+        self.DataList[servo].pop(0)
+        Current = angle
+        self.DataList[servo].append(Current)
+        State = 1 if Last < Current else -1
+        for Spin in range(Last, Current, State):
+            self.ServoList[servo].duty(int(((Spin + 90) * 2 / 180 + 0.5) / 20 * 1023))
+            time.sleep(SpeedList[speed])
+        return 0
+    def MoveServo(self, servo, angle, speed=3):
+        self._Servo(servo, angle, speed)
+        return 0
+
+    def MoveServoGroup_old(self, servolist, anglelist, speedlist=[1, 1, 1, 1, 1]):
+        for index in range(len(servolist)):
+            self._Servo(servolist[index], anglelist[index], speedlist[index])
+    def LookRight(self):
+        self.MoveServoGroup_new([1,2,3,4,5], [-14,88,-4,-40,-2],1)
+    def LookLeft(self):
+        self.MoveServoGroup_new([1,2,3,4,5], [8,-84,14,-40,-2],1)
+    def BackMiddle(self):
+        self.MoveServoGroup_new([1,2,3,4,5], [-14,88,-24,-40,61],1)
+    def MoveServoGroup_new(self, servolist, anglelist, MoveSpeed = 6):
+        if MoveSpeed > 9:
+            MoveSpeed = 9
+        Speedlist = [100,90,80,70,60,50,40,30,20,10]
+        Unused = []
+        for index in range(len(servolist)):
+            if len(self.DataList[servolist[index] - 1]) == 100:
+                self.DataList[servolist[index] - 1] = [self.DataList[servolist[index] - 1][-2], self.DataList[servolist[index] - 1][-1]]
+            self.DataList[servolist[index] - 1].append(anglelist[index])
+            Unused.append([])
+            Unused[-1].append(servolist[index])
+            Unused[-1].append(self.EqualSplit(self.DataList[servolist[index] - 1][-2],self.DataList[servolist[index] - 1][-1],Speedlist[MoveSpeed - 1]))
+        for index1 in range(len(Unused[0][1])):
+            time.sleep(0.01)
+            for index2 in range(len(Unused)):
+                self.ServoList[Unused[index2][0] - 1].duty(int(((Unused[index2][1][index1] + 90) * 2 / 180 + 0.5) / 20 * 1023))
+    def ThrowAway(self):
+        self.MoveServoGroup_new([1,2,3,4,5], [-14,0,-24,-60,61], 8)
+        time.sleep(0.5)
+        self.BackMiddle()
+    def Grab(self):
+        self.MoveServo(4,-40)
+    def Ease(self):
+        self.MoveServo(4,-80)
+M = ServoContorl(14, 25, 26, 33, 12)
+M.BackMiddle()
+
+
+
+
+
+
+
